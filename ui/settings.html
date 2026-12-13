@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ComfyUI settings</title>
+  <link rel="stylesheet" href="/assets/theme.css">
+  <link rel="stylesheet" href="/assets/module.css">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <main class="settings">
+    <header class="settings-head">
+      <div>
+        <p class="eyebrow">ComfyUI</p>
+        <h1>Connection</h1>
+        <p class="muted" id="summary">Checking the selected machine…</p>
+      </div>
+      <button class="button ghost" id="refresh" type="button">Refresh</button>
+    </header>
+
+    <section class="status-grid">
+      <article class="status-card"><span class="metric-label">ComfyUI</span><b id="serverState">—</b><small id="serverDetail">checking</small></article>
+      <article class="status-card"><span class="metric-label">App proxy</span><b id="proxyState">—</b><small id="proxyDetail">checking</small></article>
+      <article class="status-card"><span class="metric-label">Mobile frontend</span><b id="mobileState">—</b><small id="mobileDetail">checking</small></article>
+    </section>
+
+    <section class="card">
+      <div class="card-title"><h2>Dashboard proxy</h2><span class="muted small">managed here</span></div>
+      <p class="hint">The page opens ComfyUI on its own isolated app origin through Orqella's proxy. Saving it here needs no config file edit or daemon restart. The mount presents ComfyUI's own origin so its WebSocket and queue endpoints accept proxied requests; that needs Orqella 0.17.1 or newer.</p>
+      <div class="row wrap">
+        <button class="button" id="configure" type="button">Set up proxy</button>
+        <button class="button ghost" id="openPage" type="button">Open module page</button>
+        <span class="muted small" id="proxyUrl"></span>
+      </div>
+      <p class="message" id="message" hidden></p>
+      <details class="manual">
+        <summary class="small muted">Advanced: manual config.toml mount</summary>
+        <pre class="snippet" id="snippet"></pre>
+      </details>
+    </section>
+  </main>
+  <script src="settings.js"></script>
+</body>
+</html>

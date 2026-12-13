@@ -1,15 +1,75 @@
 schema = 1
 id = "comfyui"
-name = "My module"
+name = "ComfyUI"
 version = "0.1.0"
 api_version = "1"
-description = "A small Orqella page."
+description = "Open ComfyUI, with the touch-first CueForge interface on phones."
 entry = "ui/index.html"
+overview = "ui/overview.html"
+settings = "ui/settings.html"
+page_default = true
+overview_default = true
+icon = "ui/icon.svg"
 node_scope = "node"
-permissions = ["node.metrics"]
+permissions = [
+  "app.open",
+  "backend",
+  "node.proxy:comfyui",
+  "node.proxy.manage:comfyui",
+  "storage",
+]
 
 [ui]
 surface = "page"
+overview_width = 2
+overview_height = 3
 
 [backend]
-kind = "none"
+kind = "sidecar"
+command = ["python3", "backend/server.py"]
+health_path = "/health"
+ready_timeout_ms = 15000
+# The sidecar is stdlib-only and never writes; it needs the host Python only
+# because the daemon's sandboxed interpreter resolution does not find a
+# mise-managed Python on some machines.
+sandbox = false
+
+[[config.fields]]
+key = "base_url"
+type = "text"
+label = "ComfyUI URL"
+default = "http://127.0.0.1:8188"
+help = "Where ComfyUI listens on the selected machine. The module creates its app-side proxy mount from this URL."
+
+[[config.fields]]
+key = "auto_open"
+type = "boolean"
+label = "Open ComfyUI automatically"
+default = true
+help = "Open the app surface as soon as the page loads."
+
+[[config.fields]]
+key = "mobile_ui"
+type = "select"
+label = "Phone interface"
+default = "auto"
+options = [
+  { value = "auto", label = "Automatic (CueForge on phones)" },
+  { value = "always", label = "Always CueForge" },
+  { value = "never", label = "Always desktop" },
+]
+help = "CueForge is the touch-first ComfyUI frontend at /mobile. Automatic picks it in the mobile app and on narrow touch screens."
+
+[[config.fields]]
+key = "mobile_path"
+type = "text"
+label = "Mobile path"
+default = "/mobile"
+help = "CueForge base path. Change only if the custom node serves it somewhere else."
+
+[[config.fields]]
+key = "desktop_path"
+type = "text"
+label = "Desktop path"
+default = "/"
+help = "Path opened for the stock ComfyUI interface."

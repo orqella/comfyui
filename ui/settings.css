@@ -1,0 +1,31 @@
+.settings { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.settings-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.status-card {
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: calc(var(--radius) - 4px);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.status-card b { font-size: 16px; font-weight: 560; }
+.status-card small { color: var(--muted); font-size: 12px; }
+.hint { color: var(--muted); font-size: 13px; max-width: 720px; }
+.manual { margin-top: 14px; }
+.manual summary { cursor: pointer; }
+.snippet {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--bg-soft);
+  color: var(--ink);
+  font: 12px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+.message { margin-top: 12px; color: var(--amber); font-size: 13px; }
+.message.bad { color: var(--red); }
+@media (max-width: 720px) { .status-grid { grid-template-columns: 1fr; } }

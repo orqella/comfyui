@@ -1,0 +1,73 @@
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--muted);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 18%, transparent);
+  flex: none;
+}
+.dot.ok { background: var(--mint); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mint) 18%, transparent); }
+.dot.warn { background: var(--amber); box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 18%, transparent); }
+.dot.bad { background: var(--red); box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 18%, transparent); }
+
+.actions { margin-top: 16px; }
+.metric-grid { margin-top: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.card .metric-grid .metric {
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: calc(var(--radius) - 4px);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.card .metric-label,
+.card .metric-value,
+.card .metric-sub { display: block; }
+.card .metric-value {
+  font-size: 15px;
+  letter-spacing: -.01em;
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card .metric-sub { margin-top: 2px; }
+
+.recent {
+  margin-top: 16px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 14px;
+}
+.recent-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.recent-row { display: flex; gap: 10px; overflow-x: auto; }
+.recent-row img {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 4px);
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  flex: none;
+}
+
+.message {
+  margin-top: 14px;
+  color: var(--amber);
+  font-size: 13px;
+}
+.message.bad { color: var(--red); }
+
+.snippet {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--bg-soft);
+  color: var(--ink);
+  font: 12px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.foot { max-width: 1100px; margin: 0 auto; }
+.foot code { color: var(--ink); }

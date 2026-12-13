@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ComfyUI</title>
+  <link rel="stylesheet" href="/assets/theme.css">
+  <link rel="stylesheet" href="/assets/module.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="overview.css">
+</head>
+<body class="overview-body">
+  <article class="card overview-card">
+    <div class="card-title">
+      <div class="row">
+        <span class="dot" id="dot" aria-hidden="true"></span>
+        <b>ComfyUI</b>
+      </div>
+      <span class="chip" id="chip">…</span>
+    </div>
+
+    <p class="muted small overview-line" id="line">Checking this machine…</p>
+
+    <div class="overview-stats">
+      <div><span class="metric-label">Queue</span><b id="queue">—</b></div>
+      <div><span class="metric-label">VRAM free</span><b id="vram">—</b></div>
+    </div>
+
+    <div class="overview-thumbs" id="thumbs" hidden></div>
+
+    <div class="row wrap overview-actions">
+      <button class="button" id="open" type="button">Open</button>
+      <button class="button ghost" id="mobile" type="button">Mobile UI</button>
+    </div>
+  </article>
+  <script src="overview.js"></script>
+</body>
+</html>

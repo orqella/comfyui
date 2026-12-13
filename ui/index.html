@@ -1,2 +1,68 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My module</title><link rel="stylesheet" href="/assets/theme.css"><link rel="stylesheet" href="/assets/module.css"><style>body{margin:0;background:var(--bg);color:var(--ink);font:15px var(--font-sans)}main{padding:28px 32px}</style></head><body><main class="stack"><header class="page-head"><div><p class="eyebrow">My module</p><h1>My module</h1></div></header><article class="card"><p id="out" class="muted">Connecting…</p></article></main><script src="app.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ComfyUI</title>
+  <link rel="stylesheet" href="/assets/theme.css">
+  <link rel="stylesheet" href="/assets/module.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main class="stack">
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">ComfyUI</p>
+        <h1>ComfyUI</h1>
+        <p class="lede">The stock graph editor on this machine, and the touch-first CueForge interface on your phone.</p>
+      </div>
+      <span class="chip" id="deviceChip">This device</span>
+    </header>
+
+    <article class="card">
+      <div class="card-title">
+        <div class="row">
+          <span class="dot" id="dot" aria-hidden="true"></span>
+          <b id="state">Connecting…</b>
+        </div>
+        <span class="muted small" id="version"></span>
+      </div>
+      <p class="muted" id="detail">Checking the selected machine.</p>
+
+      <div class="metric-grid" id="metrics" hidden>
+        <div class="metric"><span class="metric-label">Running</span><b class="metric-value" id="mRunning">0</b><span class="metric-sub" id="mPending">0 queued</span></div>
+        <div class="metric"><span class="metric-label">VRAM free</span><b class="metric-value" id="mVram">—</b><span class="metric-sub" id="mVramTotal">—</span></div>
+        <div class="metric"><span class="metric-label">Server</span><b class="metric-value" id="mDevice">—</b><span class="metric-sub" id="mOs">—</span></div>
+      </div>
+
+      <div class="row wrap actions">
+        <button class="button" id="open" type="button">Open ComfyUI</button>
+        <button class="button ghost" id="openMobile" type="button">Mobile UI</button>
+        <button class="button ghost" id="openDesktop" type="button">Desktop UI</button>
+        <button class="button ghost" id="auto" type="button" hidden>Automatic</button>
+        <button class="button ghost" id="refresh" type="button">Refresh</button>
+        <button class="button ghost" id="configure" type="button" hidden>Set up proxy</button>
+      </div>
+      <p class="small muted" id="viewNote" hidden></p>
+
+      <div class="recent" id="recent" hidden>
+        <div class="recent-head">
+          <span class="metric-label">Recent outputs</span>
+          <span class="muted small" id="recentCount"></span>
+        </div>
+        <div class="recent-row" id="recentRow"></div>
+      </div>
+
+      <p class="message" id="message" hidden></p>
+      <pre class="snippet" id="setup" hidden></pre>
+    </article>
+
+    <p class="small muted foot">
+      CueForge (<code>comfyui-mobile-frontend</code>) is a ComfyUI custom node served at
+      <code id="mobilePath">/mobile</code>. The module opens the same server on two paths; it does not
+      run a second ComfyUI process.
+    </p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

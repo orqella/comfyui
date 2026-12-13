@@ -1,0 +1,22 @@
+.overview-body { background: transparent; }
+.overview-card { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.overview-line { margin: 0; min-height: 2.6em; }
+.overview-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.overview-stats > div {
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: calc(var(--radius) - 6px);
+  padding: 8px 10px;
+}
+.overview-stats b { display: block; font-size: 16px; font-weight: 560; margin-top: 2px; }
+.overview-thumbs { display: flex; gap: 6px; }
+.overview-thumbs img {
+  width: 88px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 6px);
+  border: 1px solid var(--line-soft);
+  flex: none;
+}
+.overview-actions { margin-top: auto; }
+.overview-actions .button { flex: 1; }
