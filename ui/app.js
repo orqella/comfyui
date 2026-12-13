@@ -150,6 +150,8 @@
     $("openMobile").disabled = busy;
     $("openDesktop").disabled = busy;
     $("refresh").disabled = busy;
+    $("interrupt").hidden = !(Number(status?.queue?.running) > 0);
+    $("interrupt").disabled = busy;
     $("configure").hidden = Boolean(proxy) || busy;
   }
 
@@ -253,6 +255,26 @@
     render();
   }
 
+  async function interrupt() {
+    if (busy) return;
+    busy = true;
+    render();
+    try {
+      await call("backend.request", {
+        method: "POST",
+        path: "/api/interrupt",
+        body: { url: baseUrl() },
+      });
+      setMessage("Interrupt requested.");
+      await loadStatus();
+    } catch (error) {
+      setMessage(errorText(error), true);
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
   async function refreshAll(configure = false) {
     setMessage("");
     if (configure) {
@@ -298,6 +320,7 @@
       open(pickView());
     });
     $("refresh").addEventListener("click", () => refreshAll());
+    $("interrupt").addEventListener("click", interrupt);
     $("configure").addEventListener("click", () => refreshAll(true));
 
     if (context.config?.auto_open !== false && status?.ok === true && !autoOpened) {

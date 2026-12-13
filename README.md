@@ -70,7 +70,8 @@ remember the choice for that device; **Automatic** clears it.
 ## What the cards show
 
 - **Page:** connection state, running/queued counts, VRAM, the server device,
-  and up to three recent output thumbnails.
+  up to three recent output thumbnails, and an **Interrupt** button while a
+  prompt is running.
 - **Overview:** queue counts, free VRAM, two recent thumbnails, and an Open
   button that falls back to the module page when the mount does not exist yet.
 
