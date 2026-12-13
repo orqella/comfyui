@@ -26,12 +26,13 @@ them there.
   origin middleware compares `Host` and `Origin` on every request that carries
   one, and the Orqella proxy strips `Host`. Without the flag the UI loads and
   then returns 403 on `/queue`, `/prompt`, and the `/ws` upgrade.
-- **The mobile path needs Orqella 0.17.1; the desktop client needs 0.17.2.** Earlier proxies dropped the
+- **The mobile path needs 0.17.1; the desktop client needs 0.17.2; saved workflows need 0.17.4.** Earlier proxies dropped the
   trailing slash, so `/mobile/` forwarded as `/mobile`, which CueForge
   redirects back to `/mobile/` — an infinite loop. The desktop client's app
   origins are separate loopback IPs (cross-site), so 0.17.2 also presents
   `Sec-Fetch-Site: same-origin`; without it ComfyUI returns 403 before its app
-  loads and the surface is blank.
+  loads and the surface is blank. Workflow loading also needs 0.17.4, which
+  keeps `%2F` encoded in `/api/userdata/workflows%2F<file>`.
 - **No direct ComfyUI fetch from UI code.** Module frames are sandboxed, the
   CSP allows `connect-src 'self' ws: wss:`, and ComfyUI has no CORS. All status
   goes through `backend.request`.

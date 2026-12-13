@@ -17,14 +17,15 @@ serves its own UI at `/mobile`; install it once and the path exists.
 
 ## Requirements
 
-- **Orqella 0.17.2 or newer.** The mount needs the `rewrite_origin` proxy
+- **Orqella 0.17.4 or newer.** The mount needs the `rewrite_origin` proxy
   option: ComfyUI rejects a request whose browser `Origin` does not match the
   loopback `Host` it sees behind a proxy, and only an authenticated Orqella
   proxy can safely present ComfyUI's own origin and same-origin fetch metadata.
   Without it the UI loads and then every queue POST and WebSocket upgrade returns
   403. The desktop client needs 0.17.2: it serves each app on its own loopback
   IP, which browsers mark as cross-site, and earlier proxies let that header
-  through.
+  through. Loading a saved workflow needs 0.17.4, which forwards ComfyUI's
+  encoded `workflows%2F<file>` path instead of decoding it into a 404.
 - **ComfyUI** reachable from the selected machine. Default `http://127.0.0.1:8188`.
 - **CueForge** (`comfyui-mobile-frontend`) installed in ComfyUI's `custom_nodes`
   for the mobile path:
