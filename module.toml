@@ -1,0 +1,15 @@
+schema = 1
+id = "comfyui"
+name = "My module"
+version = "0.1.0"
+api_version = "1"
+description = "A small Orqella page."
+entry = "ui/index.html"
+node_scope = "node"
+permissions = ["node.metrics"]
+
+[ui]
+surface = "page"
+
+[backend]
+kind = "none"
