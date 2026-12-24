@@ -1,7 +1,7 @@
 schema = 1
 id = "comfyui"
 name = "ComfyUI"
-version = "0.1.4"
+version = "0.1.5"
 api_version = "1"
 description = "Requires a running ComfyUI server reachable from this computer. Phones can use the touch-first CueForge interface."
 entry = "ui/index.html"
