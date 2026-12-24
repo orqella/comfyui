@@ -7,6 +7,14 @@
   let override = "";
   let busy = false;
   let timer = null;
+  let epoch = 0;
+  let checking = false;
+  const allowed = name => !Array.isArray(context.module?.granted_permissions) ||
+    context.module.granted_permissions.includes(name);
+  function controls() {
+    $("open").disabled = $("mobile").disabled = busy || checking || !!context.paused ||
+      !allowed("app.open") || !allowed("node.proxy:comfyui");
+  }
 
   const call = (method, params) => window.orqella.call(method, params);
   const nodeId = () => context.node?.id || "local";
@@ -64,7 +72,7 @@
     } else {
       dot.className = "dot bad";
       chip.className = "chip bad";
-      chip.textContent = "Offline";
+      chip.textContent = status?.label || "Offline";
       $("line").textContent = status?.error || `Nothing is answering at ${baseUrl()}.`;
       $("queue").textContent = "—";
       $("vram").textContent = "—";
@@ -74,19 +82,31 @@
   }
 
   async function load() {
+    const request = ++epoch;
+    checking = true;
+    controls();
     try {
+      if (context.paused) return render({label:"Access paused",error:"Check the queue after reconnecting."});
+      if (!allowed("app.open") || !allowed("node.proxy:comfyui"))
+        return render({label:"Access needed",error:"Review proxy and app access in Apps."});
+      if (!allowed("backend"))
+        return render({label:"Helper off",error:"Check the queue inside ComfyUI before submitting."});
       const status = await call("backend.request", {
         path: `/api/status?url=${encodeURIComponent(baseUrl())}`,
       });
-      render(status);
+      if (request === epoch) render(status);
     } catch (error) {
-      render({ ok: false, error: errorText(error) });
+      if (request === epoch) render({ ok: false, error: errorText(error) });
+    } finally {
+      if (request === epoch) { checking = false; controls(); }
     }
   }
 
   async function open(view) {
-    if (busy) return;
+    if ($("open").disabled) return;
+    const request = epoch;
     busy = true;
+    controls();
     try {
       let proxy = null;
       try {
@@ -94,7 +114,8 @@
       } catch {
         proxy = null;
       }
-      if (!proxy) {
+      if (request !== epoch || context.paused) return;
+      if (!proxy?.ok) {
         await call("module.open", { path: "/" });
         return;
       }
@@ -104,15 +125,17 @@
       const result = await call("app.open", { mount: MOUNT, node: nodeId(), path });
       if (result?.ok === false) throw new Error(result.error || "The app surface did not open.");
     } catch {
-      await call("module.open", { path: "/" }).catch(() => {});
+      if (request === epoch) $("line").textContent = "Open unconfirmed. Check the app before trying again.";
     } finally {
       busy = false;
+      controls();
     }
   }
 
   window.orqella.ready(async (ctx) => {
     context = ctx || context;
-    const saved = await call("storage.get", { key: `view:${nodeId()}` }).catch(() => null);
+    window.orqella.onContext?.(next => { context = next; void load(); });
+    const saved = allowed("storage") && !context.paused && await call("storage.get", { key: `view:${nodeId()}` }).catch(() => null);
     override = saved === "mobile" || saved === "desktop" ? saved : "";
 
     $("open").addEventListener("click", () => open(pickView()));

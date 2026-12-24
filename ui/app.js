@@ -10,6 +10,11 @@
   let override = "";
   let busy = false;
   let autoOpened = false;
+  let epoch = 0;
+  let checking = false;
+  const allowed = name => !Array.isArray(context.module?.granted_permissions) ||
+    context.module.granted_permissions.includes(name);
+  const canOpen = () => allowed("node.proxy:comfyui") && allowed("app.open");
 
   const call = (method, params) => window.orqella.call(method, params);
   const nodeId = () => context.node?.id || "local";
@@ -83,20 +88,28 @@
     $("deviceChip").className = `chip ${view === "mobile" ? "ok" : ""}`;
     $("mobilePath").textContent = mobilePath();
     $("auto").hidden = !override;
-    $("viewNote").hidden = !override;
+    $("viewNote").hidden = false;
     $("viewNote").textContent = override
       ? `This device always opens the ${override === "mobile" ? "CueForge mobile" : "desktop"} interface. Use Automatic to follow the screen again.`
-      : "";
+      : "Automatic uses CueForge for a touch-friendly phone view. Choose Desktop UI for the graph editor.";
   }
 
   function render() {
     renderDevice();
     const live = status?.ok === true;
     const reachable = proxy?.ok === true;
-    if (busy) {
+    if (context.paused || checking) {
+      setDot("warn");
+      $("state").textContent = context.paused ? "Access paused" : "Checking server and queue…";
+      $("detail").textContent = "Check existing jobs before sending another prompt.";
+    } else if (!canOpen()) {
+      setDot("warn");
+      $("state").textContent = "App access needed";
+      $("detail").textContent = "Review proxy and app.open access in Hub settings → Apps → ComfyUI. Queue readings require the optional helper.";
+    } else if (busy) {
       setDot("warn");
       $("state").textContent = "Working…";
-      $("detail").textContent = "Preparing the ComfyUI app surface.";
+      $("detail").textContent = "Opening the ComfyUI interface…";
     } else if (live) {
       setDot("ok");
       $("state").textContent = status.queue?.running ? "Generating" : "Ready";
@@ -108,7 +121,7 @@
     } else if (reachable) {
       setDot("ok");
       $("state").textContent = "Ready";
-      $("detail").textContent = `ComfyUI is reachable on ${context.node?.name || "this machine"}.`;
+      $("detail").textContent = `ComfyUI is reachable on ${context.node?.name || "this machine"}. Queue unavailable. Check the app for existing jobs before submitting.`;
     } else if (proxy) {
       setDot("bad");
       $("state").textContent = "ComfyUI is offline";
@@ -146,21 +159,25 @@
       }),
     );
 
-    $("open").disabled = busy;
-    $("openMobile").disabled = busy;
-    $("openDesktop").disabled = busy;
-    $("refresh").disabled = busy;
+    const blocked = busy || checking || !!context.paused;
+    for (const id of ["open", "openMobile", "openDesktop", "auto"]) $(id).disabled = blocked || !canOpen();
+    $("refresh").disabled = blocked;
     $("interrupt").hidden = !(Number(status?.queue?.running) > 0);
-    $("interrupt").disabled = busy;
-    $("configure").hidden = Boolean(proxy) || busy;
+    $("interrupt").disabled = blocked || !allowed("backend");
+    $("configure").hidden = Boolean(proxy) || blocked || !allowed("node.proxy.manage:comfyui");
   }
 
   async function loadStatus() {
+    const request = epoch;
+    if (!allowed("backend")) { status = null; return; }
     try {
-      status = await call("backend.request", {
+      const result = await call("backend.request", {
         path: `/api/status?url=${encodeURIComponent(baseUrl())}`,
       });
+      if (request !== epoch) return;
+      status = result;
     } catch (error) {
+      if (request !== epoch) return;
       status = { ok: false, error: errorText(error), backend: false };
     }
     if (status && status.ok !== true) {
@@ -169,14 +186,18 @@
   }
 
   async function loadProxy() {
+    const request = epoch;
+    if (!allowed("node.proxy:comfyui")) { proxy = null; return; }
     try {
-      proxy = await call("proxy.status", { mount: MOUNT, node: nodeId() });
+      const result = await call("proxy.status", { mount: MOUNT, node: nodeId() });
+      if (request === epoch) proxy = result;
     } catch {
-      proxy = null;
+      if (request === epoch) proxy = null;
     }
   }
 
   async function ensureProxy() {
+    const request = epoch;
     const base = baseUrl();
     let current = null;
     try {
@@ -184,7 +205,9 @@
     } catch {
       current = null;
     }
+    if (request !== epoch || context.paused) throw new Error("Connection changed. Check the proxy again.");
     if (current && current.base_url === base) return current;
+    if (!allowed("node.proxy.manage:comfyui")) throw new Error("Review proxy setup access or configure the mount on this computer.");
 
     const result = await call("proxy.configure", {
       mount: MOUNT,
@@ -204,17 +227,20 @@
     if (mount.rewrite_origin !== true) {
       throw new Error("The proxy mount did not accept rewrite_origin.");
     }
-    proxy = await call("proxy.status", { mount: MOUNT, node: nodeId() });
+    if (request !== epoch || context.paused) throw new Error("Check proxy setup after reconnecting.");
+    await loadProxy();
     return proxy;
   }
 
   async function open(view) {
-    if (busy) return;
+    if (busy || checking || context.paused || !canOpen()) return;
+    const request = epoch;
     busy = true;
     setMessage("");
     render();
     try {
       const current = await ensureProxy();
+      if (request !== epoch || context.paused) return;
       if (!current?.ok) {
         throw new Error(
           current?.error || `ComfyUI is not reachable at ${baseUrl()} on ${context.node?.name || "this machine"}.`,
@@ -230,14 +256,14 @@
       const permissions = /permission|not granted|denied/i.test(text);
       setMessage(
         permissions
-          ? `${text} Approve the ComfyUI module's app.open, backend, and proxy permissions in Settings → Modules.`
+          ? `${text} Review app.open and proxy access in Hub settings → Apps.`
           : text,
         true,
       );
       if (!proxy || /proxy|rewrite_origin|0\.17/i.test(text)) {
         showSetup(manualMount());
       }
-      await loadProxy();
+      if (!context.paused && request === epoch) await loadProxy();
     } finally {
       busy = false;
       render();
@@ -245,18 +271,19 @@
   }
 
   async function loadOverride() {
+    if (context.paused || !allowed("storage")) return;
     const value = await call("storage.get", { key: `view:${nodeId()}` }).catch(() => null);
     override = value === "mobile" || value === "desktop" ? value : "";
   }
 
   async function setOverride(next) {
     override = next;
-    await call("storage.set", { key: `view:${nodeId()}`, value: next }).catch(() => {});
+    if (allowed("storage")) await call("storage.set", { key: `view:${nodeId()}`, value: next }).catch(() => {});
     render();
   }
 
   async function interrupt() {
-    if (busy) return;
+    if (busy || checking || context.paused || !allowed("backend")) return;
     busy = true;
     render();
     try {
@@ -268,7 +295,7 @@
       setMessage("Interrupt requested.");
       await loadStatus();
     } catch (error) {
-      setMessage(errorText(error), true);
+      setMessage("Interrupt unconfirmed. Refresh the queue before trying again.", true);
     } finally {
       busy = false;
       render();
@@ -276,6 +303,10 @@
   }
 
   async function refreshAll(configure = false) {
+    if (context.paused) return;
+    const request = ++epoch;
+    checking = true;
+    render();
     setMessage("");
     if (configure) {
       busy = true;
@@ -290,20 +321,34 @@
         busy = false;
       }
     }
+    if (request !== epoch) return;
     await Promise.all([loadStatus(), loadProxy()]);
+    if (request !== epoch) return;
+    checking = false;
     render();
-    if (!status?.ok && !proxy?.ok) {
+    if (canOpen() && !status?.ok && !proxy?.ok && !$("message").textContent) {
       setMessage(
-        `Start ComfyUI on ${context.node?.name || "this machine"} (systemctl --user start comfyui) and refresh.`,
+        `Requires a running ComfyUI server reachable from ${context.node?.name || "this machine"}. Check the server address and proxy, then refresh.`,
       );
     }
   }
 
   window.orqella.ready(async (ctx) => {
     context = ctx || context;
+    window.orqella.onContext?.(next => {
+      const paused = context.paused;
+      const changed = JSON.stringify(next.module?.granted_permissions) !== JSON.stringify(context.module?.granted_permissions);
+      context = next;
+      if (next.paused || changed) {
+        epoch++;
+        autoOpened = true;
+        proxy = status = null;
+        render();
+      }
+      if (!next.paused && (paused || changed)) void refreshAll();
+    });
     await loadOverride();
-    await Promise.all([loadStatus(), loadProxy()]);
-    render();
+    await refreshAll();
 
     $("open").addEventListener("click", () => open(pickView()));
     $("openMobile").addEventListener("click", async () => {
@@ -323,7 +368,7 @@
     $("interrupt").addEventListener("click", interrupt);
     $("configure").addEventListener("click", () => refreshAll(true));
 
-    if (context.config?.auto_open !== false && status?.ok === true && !autoOpened) {
+    if (context.config?.auto_open !== false && (status?.ok === true || proxy?.ok === true) && !autoOpened) {
       autoOpened = true;
       open(pickView());
     }

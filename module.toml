@@ -3,7 +3,7 @@ id = "comfyui"
 name = "ComfyUI"
 version = "0.1.4"
 api_version = "1"
-description = "Open ComfyUI, with the touch-first CueForge interface on phones."
+description = "Requires a running ComfyUI server reachable from this computer. Phones can use the touch-first CueForge interface."
 entry = "ui/index.html"
 overview = "ui/overview.html"
 settings = "ui/settings.html"
@@ -29,10 +29,9 @@ kind = "sidecar"
 command = ["python3", "backend/server.py"]
 health_path = "/health"
 ready_timeout_ms = 15000
-# The sidecar is stdlib-only and never writes; it needs the host Python only
-# because the daemon's sandboxed interpreter resolution does not find a
-# mise-managed Python on some machines.
-sandbox = false
+# Only the optional API helper needs Python. Use a system interpreter visible
+# inside the filesystem sandbox. The configured proxy works independently.
+sandbox = true
 
 [[config.fields]]
 key = "base_url"

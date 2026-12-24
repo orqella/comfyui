@@ -135,11 +135,17 @@ exist yet.
 
 ## Security
 
-The sidecar runs unsandboxed (`backend.sandbox = false`). It is stdlib-only,
-binds `127.0.0.1`, requires the daemon's `X-Orqella-Module-Token` on every
-route, never writes outside its module data directory, and makes only the
-ComfyUI requests needed for status and the two queue actions. The unsandboxed
-warning appears when granting `backend`.
+The optional helper requests filesystem sandboxing. Check the effective policy
+before granting `backend`; Windows and hosts with sandboxing disabled may
+still run it as your OS user. The helper communicates over the host network.
+It uses the Python standard library, binds `127.0.0.1` and requires the
+daemon's `X-Orqella-Module-Token` except on `/health`. Queue actions affect
+the configured ComfyUI server.
+
+On Linux the helper needs bubblewrap and a system Python visible inside the
+sandbox. A Python installed only under your home directory may be invisible.
+If startup fails, check the helper log. Leave the helper off to use an
+existing proxy with `app.open` and `node.proxy:comfyui`.
 
 `rewrite_origin` is a sensitive mount option. It presents the upstream origin
 and same-origin fetch metadata, and should stay off for apps that rely on the
