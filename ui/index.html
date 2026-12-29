@@ -37,6 +37,7 @@
 
       <div class="row wrap actions">
         <button class="button" id="open" type="button">Open ComfyUI</button>
+        <button class="button" id="start" type="button" hidden>Start ComfyUI</button>
         <button class="button ghost" id="openMobile" type="button">Mobile UI</button>
         <button class="button ghost" id="openDesktop" type="button">Desktop UI</button>
         <button class="button ghost" id="auto" type="button" hidden>Automatic</button>
@@ -55,13 +56,14 @@
       </div>
 
       <p class="message" id="message" hidden></p>
+      <pre class="snippet" id="launchLog" hidden></pre>
       <pre class="snippet" id="setup" hidden></pre>
     </article>
 
     <p class="small muted foot">
-      CueForge (<code>comfyui-mobile-frontend</code>) is a ComfyUI custom node served at
-      <code id="mobilePath">/mobile</code>. The module opens the same server on two paths; it does not
-      run a second ComfyUI process.
+      CueForge (<code>comfyui-mobile-frontend</code>) is an optional ComfyUI custom node served at
+      <code id="mobilePath">/mobile</code>. The module opens the same server on two paths and can start
+      a local ComfyUI installation; it does not run a second ComfyUI process.
     </p>
   </main>
   <script src="app.js"></script>

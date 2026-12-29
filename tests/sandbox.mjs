@@ -3,7 +3,7 @@ import test from "node:test";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-test("optional helper starts with the Linux filesystem sandbox and no extra paths",
+test("unsandboxed helper requires acknowledgement before backend access",
   { skip: process.platform !== "linux" || !process.env.ORQELLA_SHELL_KIT }, async t => {
     const { machine } = await import(join(process.env.ORQELLA_SHELL_KIT, "conformance/fleet.mjs"));
     const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -22,10 +22,14 @@ test("optional helper starts with the Linux filesystem sandbox and no extra path
     const inventory = async () => (await (await page.request.get(api + "/nodes/local/modules")).json())
       .find(item => item.id === "comfyui");
     const item = await inventory();
-    assert.equal(item.backend_sandbox_effective, true);
+    assert.equal(item.backend_sandbox_effective, false);
     assert.ok(!item.granted_permissions.includes("backend"));
-    const grant = await page.request.post(api + "/nodes/local/modules/comfyui/permissions/reviewed", {
+    const denied = await page.request.post(api + "/nodes/local/modules/comfyui/permissions/reviewed", {
       headers, data:{permission_revision:item.permission_revision,permissions:["backend"],sandbox_acknowledged:false},
+    });
+    assert.equal(denied.status(), 400);
+    const grant = await page.request.post(api + "/nodes/local/modules/comfyui/permissions/reviewed", {
+      headers, data:{permission_revision:item.permission_revision,permissions:["backend"],sandbox_acknowledged:true},
     });
     assert.equal(grant.status(), 200);
     const result = await grant.json();

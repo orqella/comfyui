@@ -1,9 +1,9 @@
 schema = 1
 id = "comfyui"
 name = "ComfyUI"
-version = "0.1.5"
+version = "0.2.0"
 api_version = "1"
-description = "Requires a running ComfyUI server reachable from this computer. Phones can use the touch-first CueForge interface."
+description = "Open or launch local ComfyUI, with optional touch-first CueForge on phones."
 entry = "ui/index.html"
 overview = "ui/overview.html"
 settings = "ui/settings.html"
@@ -27,11 +27,14 @@ overview_height = 3
 [backend]
 kind = "sidecar"
 command = ["python3", "backend/server.py"]
+python = ">=3.10"
+platforms = ["linux", "macos", "windows"]
 health_path = "/health"
 ready_timeout_ms = 15000
-# Only the optional API helper needs Python. Use a system interpreter visible
-# inside the filesystem sandbox. The configured proxy works independently.
-sandbox = true
+# Starting a local ComfyUI installation needs the host desktop session,
+# interpreter paths, and process tree outside a filesystem sandbox. The helper
+# is stdlib-only and keeps its launch log in the module data directory.
+sandbox = false
 
 [[config.fields]]
 key = "base_url"
@@ -48,23 +51,55 @@ default = true
 help = "Open the app surface as soon as the page loads."
 
 [[config.fields]]
+key = "auto_start"
+type = "boolean"
+label = "Start ComfyUI when it is offline"
+default = false
+help = "When the page loads and ComfyUI is not running on a local machine, start it with the launch command before opening."
+
+[[config.fields]]
+key = "launcher"
+type = "select"
+label = "Starting ComfyUI"
+default = "auto"
+options = [
+  { value = "auto", label = "Automatic (launch command or detected app/service)" },
+  { value = "disabled", label = "Disabled" },
+]
+help = "Automatic uses the launch command below, or detects a ComfyUI Desktop install, a comfyui systemd user service on Linux, or a common ~/ComfyUI virtualenv checkout."
+
+[[config.fields]]
+key = "launch_command"
+type = "text"
+label = "Launch command"
+default = ""
+help = "Command that starts local ComfyUI. Examples: .venv/bin/python -s ComfyUI/main.py --port 8188; .venv/bin/python main.py --port 8188; systemctl --user start comfyui. Leave blank to auto-detect."
+
+[[config.fields]]
+key = "launch_dir"
+type = "text"
+label = "Launch working directory"
+default = ""
+help = "Optional directory for the launch command, such as ~/ComfyUI. Supports ~ for your home directory. Defaults to your home directory."
+
+[[config.fields]]
 key = "mobile_ui"
 type = "select"
 label = "Phone interface"
 default = "auto"
 options = [
-  { value = "auto", label = "Automatic (CueForge on phones)" },
+  { value = "auto", label = "Automatic (CueForge when available)" },
   { value = "always", label = "Always CueForge" },
   { value = "never", label = "Always desktop" },
 ]
-help = "CueForge is the touch-first ComfyUI frontend at /mobile. Automatic picks it in the mobile app and on narrow touch screens."
+help = "CueForge is the optional touch-first ComfyUI frontend at /mobile. Automatic uses it on phones when it is installed, otherwise the desktop interface."
 
 [[config.fields]]
 key = "mobile_path"
 type = "text"
 label = "Mobile path"
 default = "/mobile"
-help = "CueForge base path. Change only if the custom node serves it somewhere else."
+help = "CueForge base path. Leave as /mobile unless the custom node serves it somewhere else."
 
 [[config.fields]]
 key = "desktop_path"

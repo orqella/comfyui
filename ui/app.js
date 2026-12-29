@@ -12,9 +12,15 @@
   let autoOpened = false;
   let epoch = 0;
   let checking = false;
+  let starting = false;
+  let launchOpenWhenReady = false;
+  let launchDeadline = 0;
+  let launchError = "";
   const allowed = name => !Array.isArray(context.module?.granted_permissions) ||
     context.module.granted_permissions.includes(name);
   const canOpen = () => allowed("node.proxy:comfyui") && allowed("app.open");
+  const canLaunch = () =>
+    allowed("backend") && status?.launch?.available === true && status?.launch?.local === true;
 
   const call = (method, params) => window.orqella.call(method, params);
   const nodeId = () => context.node?.id || "local";
@@ -31,6 +37,7 @@
   const gb = (bytes) => (Number(bytes) > 0 ? `${(Number(bytes) / 2 ** 30).toFixed(1)} GB` : "—");
   const errorText = (error) =>
     String(error?.message || error?.error || error || "Something went wrong.");
+  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   function isPhone() {
     if (context.client === "mobile") return true;
@@ -39,12 +46,17 @@
     return Boolean(coarse) && window.innerWidth < 820;
   }
 
+  function mobileMissing() {
+    return status?.ok === true && status.mobile_available === false;
+  }
+
   function pickView() {
     if (override === "mobile" || override === "desktop") return override;
     const mode = context.config?.mobile_ui || "auto";
     if (mode === "always") return "mobile";
     if (mode === "never") return "desktop";
-    return isPhone() ? "mobile" : "desktop";
+    if (!isPhone()) return "desktop";
+    return mobileMissing() ? "desktop" : "mobile";
   }
 
   function setDot(tone) {
@@ -89,15 +101,23 @@
     $("mobilePath").textContent = mobilePath();
     $("auto").hidden = !override;
     $("viewNote").hidden = false;
-    $("viewNote").textContent = override
-      ? `This device always opens the ${override === "mobile" ? "CueForge mobile" : "desktop"} interface. Use Automatic to follow the screen again.`
-      : "Automatic uses CueForge for a touch-friendly phone view. Choose Desktop UI for the graph editor.";
+    if (override) {
+      $("viewNote").textContent =
+        `This device always opens the ${override === "mobile" ? "CueForge mobile" : "desktop"} interface. Use Automatic to follow the screen again.`;
+    } else if (mobileMissing() && (context.config?.mobile_ui || "auto") !== "never") {
+      $("viewNote").textContent =
+        `CueForge was not detected at ${mobilePath()}. Automatic opens the stock ComfyUI interface; install comfyui-mobile-frontend to use the mobile UI.`;
+    } else {
+      $("viewNote").textContent =
+        "Automatic uses CueForge for a touch-friendly phone view when it is available. Choose Desktop UI for the graph editor.";
+    }
   }
 
   function render() {
     renderDevice();
     const live = status?.ok === true;
     const reachable = proxy?.ok === true;
+    const launch = status?.launch;
     if (context.paused || checking) {
       setDot("warn");
       $("state").textContent = context.paused ? "Access paused" : "Checking server and queue…";
@@ -106,6 +126,10 @@
       setDot("warn");
       $("state").textContent = "App access needed";
       $("detail").textContent = "Review proxy and app.open access in Hub settings → Apps → ComfyUI. Queue readings require the optional helper.";
+    } else if (starting) {
+      setDot("warn");
+      $("state").textContent = "Starting ComfyUI…";
+      $("detail").textContent = `Waiting for ${baseUrl()} on ${context.node?.name || "this machine"} to answer.`;
     } else if (busy) {
       setDot("warn");
       $("state").textContent = "Working…";
@@ -159,20 +183,28 @@
       }),
     );
 
-    const blocked = busy || checking || !!context.paused;
+    const blocked = busy || checking || !!context.paused || starting;
     for (const id of ["open", "openMobile", "openDesktop", "auto"]) $(id).disabled = blocked || !canOpen();
     $("refresh").disabled = blocked;
     $("interrupt").hidden = !(Number(status?.queue?.running) > 0);
     $("interrupt").disabled = blocked || !allowed("backend");
     $("configure").hidden = Boolean(proxy) || blocked || !allowed("node.proxy.manage:comfyui");
+    const showStart = canLaunch() && !live && !reachable;
+    $("start").hidden = !showStart;
+    $("start").textContent = starting ? "Starting…" : "Start ComfyUI";
+    $("start").disabled = blocked || !canLaunch();
+    $("start").title = launch?.command ? `Runs: ${launch.command}` : "";
+    $("launchLog").hidden = !launchError;
+    $("launchLog").textContent = launchError;
   }
 
   async function loadStatus() {
     const request = epoch;
     if (!allowed("backend")) { status = null; return; }
     try {
+      const fresh = starting ? "&fresh=1" : "";
       const result = await call("backend.request", {
-        path: `/api/status?url=${encodeURIComponent(baseUrl())}`,
+        path: `/api/status?url=${encodeURIComponent(baseUrl())}&mobile_path=${encodeURIComponent(mobilePath())}${fresh}`,
       });
       if (request !== epoch) return;
       status = result;
@@ -233,7 +265,7 @@
   }
 
   async function open(view) {
-    if (busy || checking || context.paused || !canOpen()) return;
+    if (busy || checking || starting || context.paused || !canOpen()) return;
     const request = epoch;
     busy = true;
     setMessage("");
@@ -270,6 +302,111 @@
     }
   }
 
+  async function pollLaunch(request) {
+    while (starting && request === epoch && !context.paused) {
+      await delay(2000);
+      if (request !== epoch || context.paused || !starting) break;
+      await loadStatus();
+      if (request !== epoch) break;
+      if (status?.ok === true) {
+        starting = false;
+        launchError = "";
+        render();
+        if (launchOpenWhenReady) {
+          launchOpenWhenReady = false;
+          open(pickView());
+        }
+        return;
+      }
+      const info = status?.launch;
+      if (info && info.starting === false && info.exit_code !== null && info.exit_code !== undefined && info.exit_code !== 0) {
+        starting = false;
+        launchOpenWhenReady = false;
+        launchError = [
+          info.log_tail || "",
+          `Launcher exited with status ${info.exit_code}.`,
+        ].filter(Boolean).join("\n").trim();
+        setMessage("ComfyUI did not start. Check the launch command and log.", true);
+        render();
+        return;
+      }
+      if (Date.now() > launchDeadline) {
+        starting = false;
+        launchOpenWhenReady = false;
+        launchError = info?.log_tail || "";
+        setMessage(
+          `ComfyUI started but did not become reachable at ${baseUrl()}. Check that its port matches the ComfyUI URL and check the launch log.`,
+          true,
+        );
+        render();
+        return;
+      }
+      render();
+    }
+  }
+
+  async function startComfy(openWhenReady) {
+    if (busy || checking || starting || context.paused || !allowed("backend")) return;
+    if (!canLaunch()) {
+      const reason = status?.launch?.reason;
+      const text = reason === "disabled"
+        ? "Automatic launch is disabled in module settings."
+        : reason === "not_local"
+          ? "ComfyUI URL is not on this machine. Start ComfyUI on the machine that runs it."
+          : "No ComfyUI launcher found on this machine. Set Launch command and Launch working directory in module settings.";
+      setMessage(text, true);
+      render();
+      return;
+    }
+    const request = epoch;
+    starting = true;
+    launchOpenWhenReady = openWhenReady;
+    launchDeadline = Date.now() + 180000;
+    launchError = "";
+    setMessage("");
+    render();
+    let result;
+    try {
+      result = await call("backend.request", {
+        method: "POST",
+        path: "/api/launch",
+        body: { url: baseUrl() },
+      });
+    } catch (error) {
+      if (request === epoch) {
+        starting = false;
+        launchOpenWhenReady = false;
+        launchError = errorText(error);
+        setMessage(launchError, true);
+      }
+      render();
+      return;
+    }
+    if (request !== epoch || context.paused) {
+      starting = false;
+      return;
+    }
+    if (result?.ok === false) {
+      starting = false;
+      launchOpenWhenReady = false;
+      launchError = result.error || "Could not start ComfyUI.";
+      setMessage(launchError, true);
+      render();
+      return;
+    }
+    if (result?.already) {
+      starting = false;
+      await Promise.all([loadStatus(), loadProxy()]);
+      render();
+      if (launchOpenWhenReady && status?.ok) {
+        launchOpenWhenReady = false;
+        open(pickView());
+      }
+      return;
+    }
+    await pollLaunch(request);
+  }
+
   async function loadOverride() {
     if (context.paused || !allowed("storage")) return;
     const value = await call("storage.get", { key: `view:${nodeId()}` }).catch(() => null);
@@ -283,7 +420,7 @@
   }
 
   async function interrupt() {
-    if (busy || checking || context.paused || !allowed("backend")) return;
+    if (busy || checking || starting || context.paused || !allowed("backend")) return;
     busy = true;
     render();
     try {
@@ -308,6 +445,7 @@
     checking = true;
     render();
     setMessage("");
+    launchError = "";
     if (configure) {
       busy = true;
       $("configure").hidden = true;
@@ -327,9 +465,24 @@
     checking = false;
     render();
     if (canOpen() && !status?.ok && !proxy?.ok && !$("message").textContent) {
-      setMessage(
-        `Requires a running ComfyUI server reachable from ${context.node?.name || "this machine"}. Check the server address and proxy, then refresh.`,
-      );
+      const info = status?.launch;
+      if (info?.available && info?.local) {
+        setMessage(
+          `ComfyUI is offline on ${context.node?.name || "this machine"}. Use Start ComfyUI, or start it there and refresh.`,
+        );
+      } else if (info?.reason === "not_local") {
+        setMessage(
+          `ComfyUI is offline at ${baseUrl()}. It is not on this machine, so start it on the machine that runs it and refresh.`,
+        );
+      } else if (info?.reason === "disabled") {
+        setMessage(
+          `Requires a running ComfyUI server reachable from ${context.node?.name || "this machine"}. Start it there and refresh, or enable launching in module settings.`,
+        );
+      } else {
+        setMessage(
+          `Requires a running ComfyUI server reachable from ${context.node?.name || "this machine"}. Start it there, or set a Launch command in module settings, then refresh.`,
+        );
+      }
     }
   }
 
@@ -343,6 +496,9 @@
         epoch++;
         autoOpened = true;
         proxy = status = null;
+        starting = false;
+        launchOpenWhenReady = false;
+        launchError = "";
         render();
       }
       if (!next.paused && (paused || changed)) void refreshAll();
@@ -351,6 +507,7 @@
     await refreshAll();
 
     $("open").addEventListener("click", () => open(pickView()));
+    $("start").addEventListener("click", () => startComfy(context.config?.auto_open !== false));
     $("openMobile").addEventListener("click", async () => {
       await setOverride("mobile");
       open("mobile");
@@ -368,9 +525,14 @@
     $("interrupt").addEventListener("click", interrupt);
     $("configure").addEventListener("click", () => refreshAll(true));
 
-    if (context.config?.auto_open !== false && (status?.ok === true || proxy?.ok === true) && !autoOpened) {
+    if (!autoOpened && (status?.ok === true || proxy?.ok === true)) {
+      if (context.config?.auto_open !== false) {
+        autoOpened = true;
+        open(pickView());
+      }
+    } else if (!autoOpened && context.config?.auto_start === true && canLaunch()) {
       autoOpened = true;
-      open(pickView());
+      startComfy(context.config?.auto_open !== false);
     }
   });
 })();

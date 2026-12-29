@@ -9,6 +9,7 @@
   let timer = null;
   let epoch = 0;
   let checking = false;
+  let latest = null;
   const allowed = name => !Array.isArray(context.module?.granted_permissions) ||
     context.module.granted_permissions.includes(name);
   function controls() {
@@ -20,6 +21,7 @@
   const nodeId = () => context.node?.id || "local";
   const baseUrl = () =>
     String(context.config?.base_url || "http://127.0.0.1:8188").trim().replace(/\/+$/, "");
+  const mobilePath = () => pathValue(context.config?.mobile_path, "/mobile");
   const gb = (bytes) => (Number(bytes) > 0 ? `${(Number(bytes) / 2 ** 30).toFixed(1)} GB` : "—");
   const errorText = (error) => String(error?.message || error?.error || error || "");
 
@@ -35,7 +37,8 @@
     const mode = context.config?.mobile_ui || "auto";
     if (mode === "always") return "mobile";
     if (mode === "never") return "desktop";
-    return isPhone() ? "mobile" : "desktop";
+    if (!isPhone()) return "desktop";
+    return latest?.ok === true && latest.mobile_available === false ? "desktop" : "mobile";
   }
 
   function pathValue(value, fallback) {
@@ -44,6 +47,7 @@
   }
 
   function render(status) {
+    latest = status;
     const live = status?.ok === true;
     const chip = $("chip");
     const dot = $("dot");
@@ -58,10 +62,10 @@
       ].filter(Boolean).join(" · ");
       $("queue").textContent = `${status.queue?.running || 0} / ${status.queue?.pending || 0}`;
       $("vram").textContent = gb(status.vram_free);
-      const latest = Array.isArray(status.latest) ? status.latest.slice(0, 2) : [];
-      $("thumbs").hidden = latest.length === 0;
+      const thumbs = Array.isArray(status.latest) ? status.latest.slice(0, 2) : [];
+      $("thumbs").hidden = thumbs.length === 0;
       $("thumbs").replaceChildren(
-        ...latest.map((item) => {
+        ...thumbs.map((item) => {
           const img = document.createElement("img");
           img.src = item.data;
           img.alt = item.filename || "Recent output";
@@ -79,6 +83,7 @@
       $("thumbs").hidden = true;
       $("thumbs").replaceChildren();
     }
+    $("mobile").hidden = live && status.mobile_available === false;
   }
 
   async function load() {
@@ -92,7 +97,7 @@
       if (!allowed("backend"))
         return render({label:"Helper off",error:"Check the queue inside ComfyUI before submitting."});
       const status = await call("backend.request", {
-        path: `/api/status?url=${encodeURIComponent(baseUrl())}`,
+        path: `/api/status?url=${encodeURIComponent(baseUrl())}&mobile_path=${encodeURIComponent(mobilePath())}`,
       });
       if (request === epoch) render(status);
     } catch (error) {
@@ -103,7 +108,7 @@
   }
 
   async function open(view) {
-    if ($("open").disabled) return;
+    if ($("open").disabled && $("mobile").disabled) return;
     const request = epoch;
     busy = true;
     controls();
@@ -119,9 +124,7 @@
         await call("module.open", { path: "/" });
         return;
       }
-      const path = view === "mobile"
-        ? pathValue(context.config?.mobile_path, "/mobile")
-        : pathValue(context.config?.desktop_path, "/");
+      const path = view === "mobile" ? mobilePath() : pathValue(context.config?.desktop_path, "/");
       const result = await call("app.open", { mount: MOUNT, node: nodeId(), path });
       if (result?.ok === false) throw new Error(result.error || "The app surface did not open.");
     } catch {

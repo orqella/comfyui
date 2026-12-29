@@ -23,11 +23,23 @@
       <article class="status-card"><span class="metric-label">ComfyUI</span><b id="serverState">—</b><small id="serverDetail">checking</small></article>
       <article class="status-card"><span class="metric-label">App proxy</span><b id="proxyState">—</b><small id="proxyDetail">checking</small></article>
       <article class="status-card"><span class="metric-label">Mobile frontend</span><b id="mobileState">—</b><small id="mobileDetail">checking</small></article>
+      <article class="status-card"><span class="metric-label">Launcher</span><b id="launcherState">—</b><small id="launcherDetail">checking</small></article>
+    </section>
+
+    <section class="card">
+      <div class="card-title"><h2>Start ComfyUI</h2><span class="muted small">local launcher</span></div>
+      <p class="hint">Start a local ComfyUI installation from here when it is offline. This uses the <b>Launch command</b> and <b>Launch working directory</b> fields above, or auto-detects a ComfyUI Desktop server install, a <code>comfyui.service</code> systemd user service on Linux, or a common <code>~/ComfyUI</code> virtualenv install. It runs on the selected machine only when the ComfyUI URL points there.</p>
+      <div class="row wrap">
+        <button class="button" id="startServer" type="button">Start ComfyUI</button>
+        <span class="muted small" id="launchCommand"></span>
+      </div>
+      <p class="message" id="launchMessage" hidden></p>
+      <pre class="snippet" id="launchLog" hidden></pre>
     </section>
 
     <section class="card">
       <div class="card-title"><h2>Dashboard proxy</h2><span class="muted small">managed here</span></div>
-      <p class="hint">The page opens ComfyUI on its own isolated app origin through Orqella's proxy. Saving it here needs no config file edit or daemon restart. The mount presents ComfyUI's own origin so its WebSocket and queue endpoints accept proxied requests; that needs Orqella 0.17.1 or newer.</p>
+      <p class="hint">The page opens ComfyUI on its own isolated app origin through Orqella's proxy. Saving it here needs no config file edit or daemon restart. The mount presents ComfyUI's own origin so its WebSocket and queue endpoints accept proxied requests; that needs Orqella 0.17.4 or newer.</p>
       <div class="row wrap">
         <button class="button" id="configure" type="button">Set up proxy</button>
         <button class="button ghost" id="openPage" type="button">Open module page</button>
